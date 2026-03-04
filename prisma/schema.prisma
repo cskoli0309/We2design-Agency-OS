@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = env("DATABASE_PROVIDER")
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  name               String
+  email              String    @unique
+  password           String
+  role               String    @default("Team") // Admin, Manager, Team
+  department         String    @default("Other") // Design, PM, Content, Social, Founder, Other
+  weeklyCapacityHrs  Float     @default(40)
+  costRatePerHour    Float?
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  ownedProjects      Project[]         @relation("ProjectOwner")
+  assignedProjects   ProjectAssignee[]
+  taskAssignments    Task[]
+  timeLogs           TimeLog[]
+  activityLogs       ActivityLog[]
+}
+
+model Client {
+  id                Int      @id @default(autoincrement())
+  name              String
+  company           String?
+  email             String?
+  phone             String?
+  acquisitionSource String   @default("Other") // Referral, Instagram, Website, Ads, Other
+  status            String   @default("Active") // Active, Inactive
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  projects          Project[]
+}
+
+model Vendor {
+  id               Int      @id @default(autoincrement())
+  name             String
+  role             String   @default("Website Developer") // Website Developer, Agency, Freelancer
+  email            String?
+  phone            String?
+  rateType         String   @default("Fixed") // Fixed, Hourly
+  rateValue        Float    @default(0)
+  reliabilityScore Int      @default(3) // 1-5
+  active           Boolean  @default(true)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  projects         Project[]
+  vendorTasks      Task[]
+}
+
+model Project {
+  id               Int       @id @default(autoincrement())
+  clientId         Int
+  projectName      String
+  workType         String    // Website, Logo, Social Posts, Carousels, Branding, Other
+  deliveryModel    String    @default("Internal") // Internal, Outsourced, Hybrid
+  projectStatus    String    @default("Lead") // Lead, In Discussion, Active, On Hold, Completed, Cancelled
+  priority         String    @default("Medium") // Low, Medium, High
+  startDate        DateTime?
+  dueDate          DateTime?
+  timelineDays     Int?
+  ownerId          Int?
+  vendorId         Int?
+  scopeSummary     String?
+  notes            String?
+  nextFollowupDate DateTime?
+  tags             String?   // comma-separated
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  client           Client    @relation(fields: [clientId], references: [id])
+  owner            User?     @relation("ProjectOwner", fields: [ownerId], references: [id])
+  vendor           Vendor?   @relation(fields: [vendorId], references: [id])
+  assignees        ProjectAssignee[]
+  payment          Payment?
+  tasks            Task[]
+  activityLogs     ActivityLog[]
+  shareTokens      ShareToken[]
+}
+
+model ProjectAssignee {
+  projectId Int
+  userId    Int
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id])
+
+  @@id([projectId, userId])
+}
+
+model Payment {
+  id                  Int       @id @default(autoincrement())
+  projectId           Int       @unique
+  quotedAmount        Float     @default(0)
+  finalAmount         Float     @default(0)
+  currency            String    @default("INR")
+  paymentModel        String    @default("Upfront") // Upfront, 50-50, Milestones, Monthly Retainer, Custom
+  amountReceived      Float     @default(0)
+  paymentStatus       String    @default("Unpaid") // Unpaid, Partial, Paid
+  expectedPaymentDate DateTime?
+  invoiceLink         String?
+  paymentNotes        String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  project             Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Task {
+  id                 Int       @id @default(autoincrement())
+  projectId          Int
+  title              String
+  taskType           String    @default("Design") // Design, Content, Review, Dev, Client Approval, Other
+  assignedToUserId   Int?
+  assignedToVendorId Int?
+  estimatedHours     Float     @default(0)
+  status             String    @default("To Do") // To Do, Doing, Blocked, Done
+  dueDate            DateTime?
+  dependency         String?
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedUser       User?     @relation(fields: [assignedToUserId], references: [id])
+  assignedVendor     Vendor?   @relation(fields: [assignedToVendorId], references: [id])
+  timeLogs           TimeLog[]
+}
+
+model TimeLog {
+  id        Int      @id @default(autoincrement())
+  taskId    Int
+  userId    Int
+  date      DateTime @default(now())
+  hours     Float
+  note      String?
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  projectId Int?
+  entity    String   // Client, Project, Payment, Task, User, Vendor
+  entityId  Int?
+  action    String   // Created, Updated, Deleted, Status Changed
+  details   String?
+  createdAt DateTime @default(now())
+
+  user      User?    @relation(fields: [userId], references: [id])
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+model ShareToken {
+  id        Int       @id @default(autoincrement())
+  token     String    @unique
+  projectId Int
+  createdBy Int
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
